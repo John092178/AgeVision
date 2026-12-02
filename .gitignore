@@ -7,12 +7,15 @@ dist/
 build/
 .venv/
 venv/
+.env
 
 # Datasets & artifacts
 data/raw/
 data/processed/
 experiments/checkpoints/
 experiments/logs/
+*.pt
+*.pth
 
 # Notebooks
 .ipynb_checkpoints/

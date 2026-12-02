@@ -7,7 +7,7 @@ name = "agedet"
 version = "0.1.0"
 description = "Facial age estimation package"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 dependencies = []
 
 [tool.setuptools.packages.find]

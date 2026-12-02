@@ -1,0 +1,48 @@
+seed: 42
+
+data:
+  raw_dir: "data/raw/UTKFace"
+  metadata_csv: "data/processed/utkface_metadata.csv"
+  processed_dir: "data/processed/images"
+  processed_manifest_csv: "data/processed/processed_manifest.csv"
+  splits_dir: "data/splits"
+  image_size: 224
+  crop_margin: 0.2
+  split_ratios: [0.70, 0.15, 0.15]
+  age_min: 0
+  age_max: 116
+  age_bins:
+    - [0, 10]
+    - [11, 20]
+    - [21, 30]
+    - [31, 40]
+    - [41, 50]
+    - [51, 60]
+    - [61, 116]
+  age_bin_labels:
+    - "0-10"
+    - "11-20"
+    - "21-30"
+    - "31-40"
+    - "41-50"
+    - "51-60"
+    - "60+"
+  transforms:
+    rotation_degrees: 15
+    horizontal_flip_prob: 0.5
+    random_crop_scale: [0.85, 1.0]
+    color_jitter:
+      brightness: 0.2
+      contrast: 0.2
+      saturation: 0.2
+      hue: 0.05
+    mean: [0.485, 0.456, 0.406]
+    std: [0.229, 0.224, 0.225]
+
+detector:
+  backend: "mediapipe"
+  min_confidence: 0.5
+  min_face_size: 20
+  model_selection: 0
+  dnn_prototxt: "models/deploy.prototxt"
+  dnn_weights: "models/res10_300x300_ssd_iter_140000.caffemodel"
