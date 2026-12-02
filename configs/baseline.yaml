@@ -1,0 +1,14 @@
+seed: 42
+model:
+  type: "svr"
+  kernel: "rbf"
+  C: 1.0
+  epsilon: 0.1
+
+data:
+  splits_dir: "data/splits"
+  processed_dir: "data/processed"
+  image_size: 128
+
+output:
+  results_dir: "experiments/results"

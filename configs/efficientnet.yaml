@@ -1,0 +1,24 @@
+seed: 42
+model:
+  backbone: "efficientnet_b0"
+  pretrained: true
+  head_type: "dex" # regression | dex
+  num_classes: 101
+
+training:
+  epochs: 30
+  batch_size: 32
+  lr: 0.0003
+  weight_decay: 0.0001
+  loss: "dex"
+
+data:
+  splits_dir: "data/splits"
+  processed_dir: "data/processed"
+  image_size: 224
+  num_workers: 4
+
+output:
+  checkpoints_dir: "experiments/checkpoints"
+  logs_dir: "experiments/logs"
+  results_dir: "experiments/results"
