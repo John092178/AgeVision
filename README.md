@@ -14,11 +14,14 @@ Held-out test split, n = 3,556 (metrics in years; CS = cumulative score):
 | Model | MAE | RMSE | CS@5 | CS@10 |
 |---|---:|---:|---:|---:|
 | HOG+LBP + SVR (128 px) | 7.2438 | 10.0170 | 48.26% | 75.11% |
-| ResNet50 regression, epoch 22 (224 px) | **4.7193** | **6.7534** | **64.45%** | **88.10%** |
+| ResNet50 regression, epoch 22 (224 px) | 4.7193 | **6.7534** | 64.45% | 88.10% |
+| ResNet50-DEX, epoch 23 (224 px) | **4.5758** | 6.8001 | **67.46%** | **88.39%** |
 
-The ResNet50 run stopped at epoch 22 because the training session was
-interrupted; epoch 22 was the best validation checkpoint. Full details and
-limitations are in [`report/report.md`](report/report.md).
+The ResNet50 regression run stopped at epoch 22 because the training session was
+interrupted; epoch 22 was the best validation checkpoint. ResNet50-DEX completed
+all 25 epochs and its best checkpoint (epoch 23) improves MAE by 0.14 years and
+CS@5 by 3.0 percentage points over regression. Full details and limitations are
+in [`report/report.md`](report/report.md).
 
 ## Setup
 

@@ -104,21 +104,29 @@ ages for qualitative analysis.
 | Model | MAE | RMSE | CS@5 | CS@10 |
 |---|---:|---:|---:|---:|
 | HOG+LBP + SVR (128 px) | 7.2438 | 10.0170 | 48.26% | 75.11% |
-| ResNet50 regression, epoch 22 (224 px) | **4.7193** | **6.7534** | **64.45%** | **88.10%** |
+| ResNet50 regression, epoch 22 (224 px) | 4.7193 | **6.7534** | 64.45% | 88.10% |
+| ResNet50-DEX, epoch 23 (224 px) | **4.5758** | 6.8001 | **67.46%** | **88.39%** |
 
 The CNN reduces MAE by **2.52 years** (34.9%) and raises CS@5 by **16.2
 percentage points** relative to the classical baseline. Part of the gap is
 expected from the stronger representation; note that the baseline used 128 px
 inputs while the CNN used 224 px (see Limitations).
 
-The ResNet50 run reached its best validation MAE of **4.7994** at epoch 22
-(validation RMSE 7.0113, CS@5 65.30%, CS@10 86.98%). Training was stopped at
-epoch 22 because the session was interrupted; the epoch-22 checkpoint is the
-accepted run-1 result rather than a completed 25-epoch run.
+The ResNet50 regression run reached its best validation MAE of **4.7994** at
+epoch 22 (validation RMSE 7.0113, CS@5 65.30%, CS@10 86.98%). Training was
+stopped at epoch 22 because the session was interrupted; the epoch-22
+checkpoint is the accepted run-1 result rather than a completed 25-epoch run.
 
-Test figures: `experiments/results/plots/resnet50_regression/`
-(`pred_vs_true.png`, `error_histogram.png`, `mae_by_age_group.png`,
-`gradcam_samples.png`).
+ResNet50-DEX completed all 25 epochs. Its best checkpoint was epoch 23
+(validation MAE 4.6110, RMSE 6.9579, CS@5 67.52%, CS@10 87.85%) and improves
+test MAE by **0.14 years** (3.0%) and CS@5 by **3.0 percentage points** over
+regression, with essentially unchanged RMSE (6.8001 vs 6.7534). The DEX gain is
+therefore concentrated in the near-correct predictions rather than in reducing
+large outliers.
+
+Test figures: `experiments/results/plots/resnet50_regression/` and
+`experiments/results/plots/resnet50_dex/` (`pred_vs_true.png`,
+`error_histogram.png`, `mae_by_age_group.png`, `gradcam_samples.png`).
 
 ### 4.2 Subgroup performance
 
@@ -151,6 +159,34 @@ groups differ as well (Asian 3.60 and Others 3.58 vs Black 5.36 and White
 5.03), though sample sizes and confounding with age distribution mean these
 gaps should be read descriptively rather than causally.
 
+ResNet50-DEX subgroup MAE alongside the regression model:
+
+| Age group | n | Regression | DEX |
+|---|---:|---:|---:|
+| 0–10 | 482 | 1.85 | **1.63** |
+| 11–20 | 249 | 4.50 | **4.09** |
+| 21–30 | 1,167 | 3.62 | **2.92** |
+| 31–40 | 651 | **5.10** | 5.29 |
+| 41–50 | 315 | **6.55** | 7.28 |
+| 51–60 | 332 | **6.44** | 6.84 |
+| 60+ | 360 | **8.40** | 8.47 |
+
+| Group | n | Regression | DEX |
+|---|---:|---:|---:|
+| Male | 1,872 | 5.03 | **4.87** |
+| Female | 1,684 | 4.37 | **4.25** |
+| White | 1,515 | 5.03 | **4.93** |
+| Black | 703 | 5.36 | **5.22** |
+| Asian | 479 | 3.60 | **3.42** |
+| Indian | 623 | 4.53 | **4.35** |
+| Others | 236 | 3.58 | **3.31** |
+
+DEX improves MAE for every demographic group and for ages below 30, where the
+regression model's errors are already small; it is slightly worse for ages
+31–60 and essentially tied for 60+. This pattern is consistent with the DEX
+objective sharpening predictions around the training distribution while not
+fixing the sparse older tail.
+
 ### 4.3 Failure analysis
 
 The top-20 test errors are visualized in
@@ -171,14 +207,22 @@ difficulty of judging age from a single low-resolution chip. The failure grid
 is a useful complement to aggregate metrics because it exposes systematic
 direction of error, not just magnitude.
 
+The DEX model shows the same qualitative failure mode
+(`report/figures/failure_cases_resnet50_dex.png`): its largest errors include
+true 80 → 21.8, 76 → 32.8, 45 → 87.0, and 67 → 30.7. DEX therefore improves
+average accuracy without removing the extreme-age errors that dominate the
+tail.
+
 ### 4.4 DEX and EfficientNet experiments
 
-ResNet50-DEX and EfficientNet-B0-DEX are configured with the same 25-epoch
-two-phase schedule, AdamW settings, and LR schedule as the regression run, so
-the comparison isolates the head and backbone. Their results are added to this
-report and to `experiments/results/` after the training runs finish; no
-numbers are reported here until those runs produce checkpoints and evaluation
-outputs.
+ResNet50-DEX and EfficientNet-B0-DEX use the same 25-epoch two-phase schedule,
+AdamW settings, and LR schedule as the regression run, so the comparison
+isolates the head and backbone. ResNet50-DEX completed training and is reported
+above (MAE 4.5758, CS@5 67.46%); its evaluation artefacts are in
+`experiments/results/resnet50_dex_eval.json` and
+`experiments/results/plots/resnet50_dex/`. EfficientNet-B0-DEX results will be
+added after that run completes; no numbers are reported for it until its
+checkpoint and evaluation outputs exist.
 
 ### 4.5 Interactive demo
 
@@ -203,9 +247,11 @@ group-wise performance, calibrate or reweight under-represented groups, and
 avoid high-stakes decisions based on a point estimate alone.
 
 DEX is motivated by this uncertainty: instead of one scalar, it models a
-distribution over ages whose expectation is the prediction. Comparing DEX with
-direct regression on the same split and schedule will show whether the
-distributional objective improves robustness at the age extremes.
+distribution over ages whose expectation is the prediction. On the same split
+and schedule, DEX lowers MAE from 4.72 to 4.58 and raises CS@5 from 64.45% to
+67.46%, mainly by improving ages below 30 and all demographic groups; it does
+not improve RMSE or the oldest group. The distributional objective therefore
+helps typical cases but does not solve the sparse older tail.
 
 ## 6. Limitations
 
@@ -238,14 +284,15 @@ distributional objective improves robustness at the age extremes.
 ## 7. Conclusion
 
 This project delivers an end-to-end facial age estimation pipeline with a
-reproducible data preparation stage, a classical baseline, a ResNet50
-regression model, DEX and EfficientNet configurations, resumable training,
-rich evaluation, interpretability artefacts, inference tools, a demo app, and
+reproducible data preparation stage, a classical baseline, ResNet50 regression
+and DEX models, an EfficientNet configuration, resumable training, rich
+evaluation, interpretability artefacts, inference tools, a demo app, and
 tests. On the held-out test split, ResNet50 regression achieves MAE 4.72 years,
 RMSE 6.75, CS@5 64.45%, and CS@10 88.10%, substantially outperforming the
-HOG+LBP/SVR baseline (MAE 7.24). Errors concentrate at the age extremes and
-vary across demographic groups. The DEX and EfficientNet runs, evaluated under
-the same protocol, will complete the architectural comparison.
+HOG+LBP/SVR baseline (MAE 7.24). ResNet50-DEX improves MAE to 4.58 and CS@5 to
+67.46% while leaving RMSE essentially unchanged. Errors concentrate at the age
+extremes and vary across demographic groups. The EfficientNet-B0-DEX run,
+evaluated under the same protocol, will complete the architectural comparison.
 
 ## 8. Reproducibility
 
