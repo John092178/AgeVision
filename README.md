@@ -9,18 +9,62 @@ Streamlit demo, and CPU unit tests.
 
 ## Results snapshot
 
-Held-out test split, n = 3,556 (metrics in years; CS = cumulative score):
+Held-out test split, n = 3,556. Metrics are in years; CS = cumulative score.
+All results come from a **single seed**, so small differences may be noise.
+Run 1 (ResNet50 regression) stopped at epoch 22 after an interrupted session.
 
-| Model | MAE | RMSE | CS@5 | CS@10 |
-|---|---:|---:|---:|---:|
-| HOG+LBP + SVR (128 px) | 7.2438 | 10.0170 | 48.26% | 75.11% |
-| ResNet50 regression, epoch 22 (224 px) | 4.7193 | **6.7534** | 64.45% | 88.10% |
-| ResNet50-DEX, epoch 23 (224 px) | **4.5758** | 6.8001 | **67.46%** | **88.39%** |
+| Model | Params | s/epoch | MAE | RMSE | CS@5 | CS@10 | Best ep. |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| HOG+LBP + SVR (128 px) | 4,713,496* | 354.3† | 7.2438 | 10.0170 | 48.26% | 75.11% | — |
+| ResNet50 regression (224 px) | 24,032,833 | 128.19 | 4.7193 | **6.7534** | 64.45% | 88.10% | 22 |
+| ResNet50-DEX (224 px) | 24,058,533 | 127.94 | **4.5758** | 6.8001 | **67.46%** | **88.39%** | 23 |
+| EfficientNet-B0-DEX (224 px) | 4,361,441 | 86.92 | 4.6153 | 6.7577 | 66.70% | 87.82% | 22 |
 
-The ResNet50 regression run stopped at epoch 22 because the training session was
-interrupted; epoch 22 was the best validation checkpoint. ResNet50-DEX completed
-all 25 epochs and its best checkpoint (epoch 23) improves MAE by 0.14 years and
-CS@5 by 3.0 percentage points over regression. Full details and limitations are
+\* Baseline count is fitted PCA/SVR floating-point values, including support
+vectors; it is not directly comparable to neural weights.
+† Baseline is a single fit (219.97 s feature extraction + 134.33 s SVR fit),
+not an epoch average.
+
+### Subgroup MAE
+
+| Model | 0–10 | 11–20 | 21–30 | 31–40 | 41–50 | 51–60 | 60+ |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| HOG+LBP + SVR | 6.64 | 7.81 | 4.62 | 5.83 | 7.96 | 10.13 | 15.45 |
+| ResNet50 regression | 1.85 | 4.50 | 3.62 | 5.10 | 6.55 | 6.44 | 8.40 |
+| ResNet50-DEX | **1.63** | **4.09** | **2.92** | 5.29 | 7.28 | 6.84 | 8.47 |
+| EfficientNet-B0-DEX | 1.84 | 5.02 | 3.09 | **5.25** | **6.99** | **6.71** | **7.84** |
+
+| Model | Male | Female | White | Black | Asian | Indian | Others |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| HOG+LBP + SVR | 7.39 | 7.08 | 8.27 | 6.99 | 5.77 | 6.71 | 5.82 |
+| ResNet50 regression | 5.03 | 4.37 | 5.03 | 5.36 | 3.60 | 4.53 | 3.58 |
+| ResNet50-DEX | **4.87** | **4.25** | **4.93** | **5.22** | 3.42 | 4.35 | 3.31 |
+| EfficientNet-B0-DEX | 4.93 | 4.27 | 5.10 | 5.14 | **3.26** | **4.29** | 3.57 |
+
+Key observations:
+
+- **ResNet50 regression → DEX (same backbone):** DEX lowers MAE by 0.14 years
+  and raises CS@5 by 3.0 percentage points, mainly on ages below 30. RMSE is
+  essentially unchanged (6.8001 vs 6.7534), so DEX helps near-correct
+  predictions more than large outliers.
+- **ResNet50-DEX → EfficientNet-B0-DEX (same DEX head and schedule):**
+  EfficientNet is 5.5× smaller and 32% faster per epoch, with slightly higher
+  MAE (4.6153 vs 4.5758), slightly lower RMSE (6.7577 vs 6.8001), and lower
+  CS@5/CS@10. The overall difference is small enough that it may be noise; the
+  efficiency gain is the clearer result.
+- **Age pattern:** the three CNNs are most accurate at 0–10 (1.63–1.85) and
+  degrade with age; the baseline is best at 21–30 (4.62) and much worse at
+  0–10 (6.64). All four models share a **60+ weakness** (MAE 7.84–15.45), and
+  EfficientNet is the best of the CNNs there (7.84).
+- **Gender and race:** every model has lower MAE for female than male faces and
+  lower MAE for Asian/Others than White/Black faces. These are descriptive
+  subgroup gaps, not causal findings; possible explanations (age composition,
+  sample size, image quality, annotation bias) are hypotheses only.
+
+The full machine-readable table is
+`experiments/results/model_comparison.csv`; the rendered table is
+`report/figures/model_comparison_table.png`, and the CNN age-group chart is
+`report/figures/mae_by_age_group_cnn.png`. Full discussion and limitations are
 in [`report/report.md`](report/report.md).
 
 ## Setup
