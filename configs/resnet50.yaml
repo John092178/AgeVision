@@ -1,22 +1,31 @@
+base_config: "configs/data.yaml"
+experiment_name: "resnet50_regression"
 seed: 42
+
 model:
   backbone: "resnet50"
   pretrained: true
   head_type: "regression" # regression | dex
   num_classes: 101
+  dropout: 0.2
 
 training:
-  epochs: 30
+  epochs: 25
+  freeze_epochs: 5
   batch_size: 32
   lr: 0.0003
+  finetune_lr: 0.0001
   weight_decay: 0.0001
-  loss: "l1"
+  loss: "huber" # l1 | huber
+  huber_delta: 2.0
+  patience: 6
+  amp: true
 
 data:
   splits_dir: "data/splits"
-  processed_dir: "data/processed"
+  processed_dir: "data/processed/images"
   image_size: 224
-  num_workers: 4
+  num_workers: 2
 
 output:
   checkpoints_dir: "experiments/checkpoints"
