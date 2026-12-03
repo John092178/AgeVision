@@ -27,6 +27,7 @@ from agedet.utils.visualization import (
     GradCAM,
     overlay_gradcam,
     plot_error_histogram,
+    plot_failure_cases,
     plot_mae_by_age_group,
     plot_predicted_vs_true,
 )
@@ -67,6 +68,34 @@ def _save_gradcam_grid(
     plt.tight_layout()
     plt.savefig(output_path, dpi=150, bbox_inches="tight")
     plt.close(fig)
+
+
+def _save_failure_cases(
+    dataset: UTKFaceDataset,
+    y_true: np.ndarray,
+    y_pred: np.ndarray,
+    exp_name: str,
+    output_path: Path,
+    num_samples: int = 20,
+) -> None:
+    """Save the largest-error samples (true vs predicted age) as an image grid."""
+    errors = np.abs(np.asarray(y_true) - np.asarray(y_pred))
+    top_indices = np.argsort(errors)[::-1][: min(int(num_samples), len(errors))]
+
+    images: list[np.ndarray] = []
+    for idx in top_indices:
+        meta = dataset.get_metadata(int(idx))
+        with Image.open(resolve_path(meta["path"])) as im:
+            images.append(np.array(im.convert("RGB")))
+
+    plot_failure_cases(
+        images,
+        np.asarray(y_true)[top_indices],
+        np.asarray(y_pred)[top_indices],
+        output_path,
+        title=f"{exp_name}: Top {len(top_indices)} Largest Test Errors",
+        num_samples=num_samples,
+    )
 
 
 def evaluate_model(
@@ -160,6 +189,10 @@ def evaluate_model(
         title=f"{exp_name}: Test MAE by Age Group",
         output_path=plots_dir / "mae_by_age_group.png",
     )
+    failure_cases_path = (
+        get_project_root() / "report" / "figures" / f"failure_cases_{exp_name}.png"
+    )
+    _save_failure_cases(eval_ds, y_true, y_pred, exp_name, failure_cases_path)
     _save_gradcam_grid(model, eval_ds, y_pred, device, plots_dir / "gradcam_samples.png")
 
     preds_df = df[["path", "age", "gender", "race", "age_group"]].copy()
@@ -187,7 +220,8 @@ def evaluate_model(
         f"  MAE={overall['mae']:.3f}, RMSE={overall['rmse']:.3f}, "
         f"CS@5={overall['cs_5']:.2f}%, CS@10={overall['cs_10']:.2f}%\n"
         f"  Saved JSON -> {eval_json}\n"
-        f"  Saved plots -> {plots_dir}"
+        f"  Saved plots -> {plots_dir}\n"
+        f"  Saved failure cases -> {failure_cases_path}"
     )
     return payload
 

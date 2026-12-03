@@ -148,6 +148,53 @@ def plot_error_histogram(
     plt.close(fig)
 
 
+def plot_failure_cases(
+    images: list[np.ndarray],
+    y_true: np.ndarray,
+    y_pred: np.ndarray,
+    output_path: Path,
+    title: str = "Failure Cases",
+    num_samples: int = 20,
+    cols: int = 4,
+) -> None:
+    """Save a grid of the ``num_samples`` largest absolute-error samples.
+
+    ``images``, ``y_true`` and ``y_pred`` must be aligned and already restricted
+    to the samples to display (or pass all samples and let this function rank
+    them).
+    """
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    yt = np.asarray(y_true, dtype=np.float64).reshape(-1)
+    yp = np.asarray(y_pred, dtype=np.float64).reshape(-1)
+    if not (len(images) == len(yt) == len(yp)):
+        raise ValueError("images, y_true and y_pred must have equal length")
+    if not images:
+        raise ValueError("No images supplied for failure-case plot")
+
+    errors = np.abs(yt - yp)
+    order = np.argsort(errors)[::-1][: min(int(num_samples), len(errors))]
+    n = len(order)
+    rows = max(1, (n + cols - 1) // cols)
+
+    fig, axes = plt.subplots(rows, cols, figsize=(3.6 * cols, 4.3 * rows))
+    axes_flat = np.atleast_1d(axes).ravel()
+    for ax, idx in zip(axes_flat, order):
+        ax.imshow(images[int(idx)])
+        ax.set_title(
+            f"True: {yt[int(idx)]:.0f} | Pred: {yp[int(idx)]:.1f}\n"
+            f"|Error|: {errors[int(idx)]:.1f}",
+            fontsize=9,
+        )
+        ax.axis("off")
+    for ax in axes_flat[n:]:
+        ax.axis("off")
+
+    fig.suptitle(title, fontsize=13)
+    plt.tight_layout()
+    plt.savefig(output_path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+
 def plot_mae_by_age_group(
     age_group_metrics: dict[str, dict[str, float | int]],
     title: str,
