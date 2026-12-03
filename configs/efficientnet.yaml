@@ -13,8 +13,8 @@ training:
   epochs: 25
   freeze_epochs: 5
   batch_size: 32
-  lr: 0.0005
-  finetune_lr: 0.00015
+  lr: 0.0003
+  finetune_lr: 0.0001
   weight_decay: 0.0001
   loss: "dex"
   ce_weight: 1.0
