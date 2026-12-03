@@ -1,0 +1,159 @@
+{
+  "model": {
+    "type": "svr",
+    "kernel": "rbf",
+    "C": 10.0,
+    "epsilon": 0.1,
+    "gamma": "scale",
+    "n_estimators": 200,
+    "max_depth": 20,
+    "pca_components": 256
+  },
+  "features": {
+    "hog": {
+      "orientations": 9,
+      "pixels_per_cell": [
+        16,
+        16
+      ],
+      "cells_per_block": [
+        2,
+        2
+      ]
+    },
+    "lbp": {
+      "enabled": true,
+      "radius": 1,
+      "n_points": 8,
+      "grid_shape": [
+        4,
+        4
+      ]
+    }
+  },
+  "image_size": 128,
+  "feature_dim": 1924,
+  "num_train": 16593,
+  "num_val": 3556,
+  "num_test": 3556,
+  "feature_extraction_seconds": 219.97,
+  "fit_seconds": 134.33,
+  "val_metrics": {
+    "mae": 7.3172,
+    "rmse": 9.9862,
+    "cs_5": 47.3003,
+    "cs_10": 74.6907
+  },
+  "test_metrics": {
+    "mae": 7.2438,
+    "rmse": 10.017,
+    "cs_5": 48.2565,
+    "cs_10": 75.1125
+  },
+  "test_subgroups": {
+    "age_group": {
+      "0-10": {
+        "count": 482,
+        "mae": 6.6399,
+        "rmse": 9.3631,
+        "cs_5": 52.28,
+        "cs_10": 76.97
+      },
+      "11-20": {
+        "count": 249,
+        "mae": 7.8066,
+        "rmse": 10.4988,
+        "cs_5": 43.78,
+        "cs_10": 70.68
+      },
+      "21-30": {
+        "count": 1167,
+        "mae": 4.6164,
+        "rmse": 6.0598,
+        "cs_5": 63.41,
+        "cs_10": 90.83
+      },
+      "31-40": {
+        "count": 651,
+        "mae": 5.833,
+        "rmse": 7.1744,
+        "cs_5": 49.0,
+        "cs_10": 82.8
+      },
+      "41-50": {
+        "count": 315,
+        "mae": 7.9584,
+        "rmse": 9.902,
+        "cs_5": 39.68,
+        "cs_10": 68.25
+      },
+      "51-60": {
+        "count": 332,
+        "mae": 10.1252,
+        "rmse": 12.4136,
+        "cs_5": 32.53,
+        "cs_10": 53.01
+      },
+      "60+": {
+        "count": 360,
+        "mae": 15.4492,
+        "rmse": 18.9074,
+        "cs_5": 17.5,
+        "cs_10": 37.22
+      }
+    },
+    "gender": {
+      "Male": {
+        "count": 1872,
+        "mae": 7.3936,
+        "rmse": 9.8848,
+        "cs_5": 45.99,
+        "cs_10": 72.65
+      },
+      "Female": {
+        "count": 1684,
+        "mae": 7.0774,
+        "rmse": 10.1619,
+        "cs_5": 50.77,
+        "cs_10": 77.85
+      }
+    },
+    "race": {
+      "White": {
+        "count": 1515,
+        "mae": 8.2708,
+        "rmse": 11.1983,
+        "cs_5": 42.9,
+        "cs_10": 69.83
+      },
+      "Black": {
+        "count": 703,
+        "mae": 6.9903,
+        "rmse": 9.4333,
+        "cs_5": 47.8,
+        "cs_10": 75.82
+      },
+      "Asian": {
+        "count": 479,
+        "mae": 5.7661,
+        "rmse": 8.8955,
+        "cs_5": 57.41,
+        "cs_10": 85.18
+      },
+      "Indian": {
+        "count": 623,
+        "mae": 6.7065,
+        "rmse": 9.1174,
+        "cs_5": 52.17,
+        "cs_10": 76.73
+      },
+      "Others": {
+        "count": 236,
+        "mae": 5.8238,
+        "rmse": 7.858,
+        "cs_5": 55.08,
+        "cs_10": 82.2
+      }
+    }
+  }
+}
