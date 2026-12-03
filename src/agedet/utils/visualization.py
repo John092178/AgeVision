@@ -6,6 +6,9 @@ from pathlib import Path
 from typing import Any
 
 import cv2
+import matplotlib
+
+matplotlib.use("Agg", force=True)
 import matplotlib.pyplot as plt
 import numpy as np
 import seaborn as sns

@@ -119,12 +119,50 @@ def _run_epoch(
     return avg_loss, metrics
 
 
+def _save_last_checkpoint(
+    path: Path,
+    epoch: int,
+    phase: str,
+    model: AgeEstimatorCNN,
+    optimizer: torch.optim.Optimizer,
+    scheduler: Any,
+    scaler: torch.amp.GradScaler | None,
+    early_stopper: EarlyStopping,
+    checkpoint: ModelCheckpoint,
+    config: dict[str, Any],
+    train_metrics: dict[str, float],
+    val_metrics: dict[str, float],
+    use_amp: bool,
+) -> None:
+    """Persist full training state every epoch so an interrupted run can resume."""
+    torch.save(
+        {
+            "epoch": int(epoch),
+            "phase": phase,
+            "best_epoch": checkpoint.best_epoch,
+            "best_metric": checkpoint.best_value,
+            "metrics": val_metrics,
+            "train_metrics": train_metrics,
+            "model_state_dict": model.state_dict(),
+            "optimizer_state_dict": optimizer.state_dict(),
+            "scheduler_state_dict": scheduler.state_dict(),
+            "scaler_state_dict": scaler.state_dict() if scaler is not None else None,
+            "early_stopping_state": early_stopper.state_dict(),
+            "checkpoint_state": checkpoint.state_dict(),
+            "use_amp": use_amp,
+            "config": config,
+        },
+        path,
+    )
+
+
 def train_model(
     config: dict[str, Any],
     max_samples: int | None = None,
     epochs_override: int | None = None,
     freeze_epochs_override: int | None = None,
     experiment_suffix: str = "",
+    resume: str | Path | None = None,
 ) -> Path:
     """Train a CNN age estimator with freeze/unfreeze phases and return best checkpoint path."""
     root = get_project_root()
@@ -160,6 +198,7 @@ def train_model(
     criterion = build_loss(config).to(device)
 
     ckpt_path = resolve_path(out_cfg["checkpoints_dir"], root=root) / f"{exp_name}_best.pt"
+    last_ckpt_path = resolve_path(out_cfg["checkpoints_dir"], root=root) / f"{exp_name}_last.pt"
     log_dir = resolve_path(out_cfg["logs_dir"], root=root) / exp_name
     csv_log_path = resolve_path(out_cfg["logs_dir"], root=root) / f"{exp_name}_history.csv"
 
@@ -179,45 +218,103 @@ def train_model(
             "val_cs_10",
             "seconds",
         ],
+        append=resume is not None,
     )
     checkpoint = ModelCheckpoint(ckpt_path, mode="min")
     early_stopper = EarlyStopping(patience=patience, mode="min")
 
-    # Configure Phase 1 (frozen backbone) or directly unfrozen if freeze_epochs == 0
-    if freeze_epochs > 0:
-        model.freeze_backbone()
-        phase = "frozen"
-        optimizer = torch.optim.AdamW(
-            filter(lambda p: p.requires_grad, model.parameters()),
-            lr=lr_head,
-            weight_decay=weight_decay,
+    def _build_optimizer(phase_name: str) -> tuple[torch.optim.Optimizer, Any]:
+        """Create the optimizer/scheduler for frozen-head or fine-tune phase."""
+        if phase_name == "frozen":
+            model.freeze_backbone()
+            opt = torch.optim.AdamW(
+                filter(lambda p: p.requires_grad, model.parameters()),
+                lr=lr_head,
+                weight_decay=weight_decay,
+            )
+            sched = torch.optim.lr_scheduler.CosineAnnealingLR(
+                opt, T_max=max(1, freeze_epochs), eta_min=lr_head * 0.1
+            )
+        else:
+            model.unfreeze_backbone()
+            opt = torch.optim.AdamW(model.parameters(), lr=lr_finetune, weight_decay=weight_decay)
+            remaining = max(1, total_epochs - freeze_epochs)
+            sched = torch.optim.lr_scheduler.CosineAnnealingLR(
+                opt, T_max=remaining, eta_min=lr_finetune * 0.05
+            )
+        return opt, sched
+
+    start_epoch = 1
+    resume_path: Path | None = None
+    if resume is not None:
+        resume_path = (
+            last_ckpt_path
+            if str(resume).lower() == "auto"
+            else resolve_path(str(resume), root=root)
         )
-        scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
-            optimizer, T_max=max(1, freeze_epochs), eta_min=lr_head * 0.1
+        if not resume_path.is_file():
+            raise FileNotFoundError(f"Resume checkpoint not found: {resume_path}")
+
+        resume_ckpt = torch.load(resume_path, map_location=device, weights_only=False)
+        model.load_state_dict(resume_ckpt["model_state_dict"])
+        start_epoch = int(resume_ckpt.get("epoch", 0)) + 1
+        resumed_phase = resume_ckpt.get("phase")
+        phase = "finetune" if freeze_epochs == 0 or start_epoch > freeze_epochs else "frozen"
+        optimizer, scheduler = _build_optimizer(phase)
+
+        # Optimizer/scheduler state is only compatible within the same phase. If the
+        # resumed checkpoint was the last frozen epoch, start fine-tuning with fresh
+        # optimizer/scheduler state (the frozen optimizer only tracked head params).
+        if resumed_phase == phase:
+            if "optimizer_state_dict" in resume_ckpt:
+                optimizer.load_state_dict(resume_ckpt["optimizer_state_dict"])
+            if "scheduler_state_dict" in resume_ckpt:
+                scheduler.load_state_dict(resume_ckpt["scheduler_state_dict"])
+        else:
+            print(
+                f"Phase changed on resume ({resumed_phase or 'unknown'} -> {phase}); "
+                "optimizer/scheduler state reset."
+            )
+        if scaler is not None and resume_ckpt.get("scaler_state_dict") is not None:
+            scaler.load_state_dict(resume_ckpt["scaler_state_dict"])
+        if "early_stopping_state" in resume_ckpt:
+            early_stopper.load_state_dict(resume_ckpt["early_stopping_state"])
+        if "checkpoint_state" in resume_ckpt:
+            checkpoint.load_state_dict(resume_ckpt["checkpoint_state"])
+        elif "best_metric" in resume_ckpt:
+            checkpoint.best_value = float(resume_ckpt["best_metric"])
+            checkpoint.best_epoch = int(resume_ckpt.get("best_epoch", resume_ckpt.get("epoch", 0)))
+
+        print(
+            f"Resuming '{exp_name}' from {resume_path} at epoch {start_epoch} ({phase}) | "
+            f"best val MAE={checkpoint.best_value if checkpoint.best_value is not None else 'n/a'}"
         )
     else:
-        model.unfreeze_backbone()
-        phase = "finetune"
-        optimizer = torch.optim.AdamW(model.parameters(), lr=lr_finetune, weight_decay=weight_decay)
-        scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
-            optimizer, T_max=max(1, total_epochs), eta_min=lr_finetune * 0.05
+        phase = "frozen" if freeze_epochs > 0 else "finetune"
+        optimizer, scheduler = _build_optimizer(phase)
+
+    if start_epoch > total_epochs:
+        print(
+            f"Nothing to resume: checkpoint is at epoch {start_epoch - 1}, "
+            f"target is {total_epochs}."
         )
+        writer.close()
+        return ckpt_path
+    if early_stopper.should_stop:
+        print("Resume checkpoint already completed early stopping; nothing to do.")
+        writer.close()
+        return ckpt_path
 
     print(
         f"Starting training '{exp_name}' on {device} (AMP={use_amp}) | "
         f"train={len(train_loader.dataset)}, val={len(val_loader.dataset)}, "
-        f"epochs={total_epochs} (freeze={freeze_epochs})"
+        f"epochs={total_epochs} (freeze={freeze_epochs}, start={start_epoch})"
     )
 
-    for epoch in range(1, total_epochs + 1):
-        if freeze_epochs > 0 and epoch == freeze_epochs + 1:
-            model.unfreeze_backbone()
+    for epoch in range(start_epoch, total_epochs + 1):
+        if freeze_epochs > 0 and epoch == freeze_epochs + 1 and phase == "frozen":
             phase = "finetune"
-            remaining = max(1, total_epochs - freeze_epochs)
-            optimizer = torch.optim.AdamW(model.parameters(), lr=lr_finetune, weight_decay=weight_decay)
-            scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
-                optimizer, T_max=remaining, eta_min=lr_finetune * 0.05
-            )
+            optimizer, scheduler = _build_optimizer(phase)
             print(f"Epoch {epoch}: Unfroze backbone for fine-tuning (lr={lr_finetune})")
 
         t0 = time.perf_counter()
@@ -279,14 +376,40 @@ def train_model(
             f"val_cs5={val_metrics['cs_5']:.1f}%{star}"
         )
 
-        if early_stopper.step(val_metrics["mae"]):
-            continue
+        early_stopper.step(val_metrics["mae"])
+        _save_last_checkpoint(
+            last_ckpt_path,
+            epoch=epoch,
+            phase=phase,
+            model=model,
+            optimizer=optimizer,
+            scheduler=scheduler,
+            scaler=scaler,
+            early_stopper=early_stopper,
+            checkpoint=checkpoint,
+            config=config,
+            train_metrics=train_metrics,
+            val_metrics=val_metrics,
+            use_amp=use_amp,
+        )
+
         if early_stopper.should_stop:
-            print(f"Early stopping triggered at epoch {epoch} (best val MAE={checkpoint.best_value:.3f})")
+            print(
+                f"Early stopping triggered at epoch {epoch} "
+                f"(best val MAE={checkpoint.best_value:.3f})"
+            )
             break
 
     writer.close()
-    print(f"Best checkpoint ({checkpoint.best_value:.3f} val MAE) saved -> {ckpt_path}")
+    if checkpoint.best_value is None:
+        print(f"No best checkpoint recorded; last checkpoint -> {last_ckpt_path}")
+    else:
+        best_epoch = checkpoint.best_epoch if checkpoint.best_epoch is not None else -1
+        print(
+            f"Best checkpoint (epoch {best_epoch}, {checkpoint.best_value:.3f} val MAE) "
+            f"saved -> {ckpt_path}"
+        )
+        print(f"Last checkpoint -> {last_ckpt_path}")
     return ckpt_path
 
 
@@ -298,6 +421,13 @@ def main() -> None:
     parser.add_argument("--epochs", type=int, default=None, help="Override total epochs.")
     parser.add_argument("--freeze-epochs", type=int, default=None, help="Override frozen backbone epochs.")
     parser.add_argument("--suffix", type=str, default="", help="Optional experiment name suffix.")
+    parser.add_argument(
+        "--resume",
+        nargs="?",
+        const="auto",
+        default=None,
+        help="Resume from <experiment>_last.pt (or an explicit checkpoint path).",
+    )
     args = parser.parse_args()
 
     cfg = load_config(args.config)
@@ -307,6 +437,7 @@ def main() -> None:
         epochs_override=args.epochs,
         freeze_epochs_override=args.freeze_epochs,
         experiment_suffix=args.suffix,
+        resume=args.resume,
     )
 
 

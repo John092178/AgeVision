@@ -41,6 +41,20 @@ class EarlyStopping:
             self.should_stop = True
         return False
 
+    def state_dict(self) -> dict[str, Any]:
+        """Return serializable early-stopping state for checkpoint resume."""
+        return {
+            "best_value": self.best_value,
+            "counter": self.counter,
+            "should_stop": self.should_stop,
+        }
+
+    def load_state_dict(self, state: dict[str, Any]) -> None:
+        """Restore early-stopping state from a checkpoint."""
+        self.best_value = state.get("best_value")
+        self.counter = int(state.get("counter", 0))
+        self.should_stop = bool(state.get("should_stop", False))
+
 
 class ModelCheckpoint:
     """Save best model checkpoint according to a monitored metric."""
@@ -50,6 +64,16 @@ class ModelCheckpoint:
         self.filepath.parent.mkdir(parents=True, exist_ok=True)
         self.mode = mode.lower()
         self.best_value: float | None = None
+        self.best_epoch: int | None = None
+
+    def state_dict(self) -> dict[str, Any]:
+        """Return serializable checkpoint-tracker state for resume."""
+        return {"best_value": self.best_value, "best_epoch": self.best_epoch}
+
+    def load_state_dict(self, state: dict[str, Any]) -> None:
+        """Restore checkpoint-tracker state from a checkpoint."""
+        self.best_value = state.get("best_value")
+        self.best_epoch = state.get("best_epoch")
 
     def step(
         self,
@@ -70,9 +94,11 @@ class ModelCheckpoint:
             return False
 
         self.best_value = float(value)
+        self.best_epoch = int(epoch)
         torch.save(
             {
                 "epoch": int(epoch),
+                "best_epoch": self.best_epoch,
                 "best_metric": self.best_value,
                 "metrics": metrics,
                 "model_state_dict": model.state_dict(),
@@ -87,13 +113,16 @@ class ModelCheckpoint:
 class CSVLogger:
     """Append per-epoch training and validation metrics to a CSV file."""
 
-    def __init__(self, filepath: Path, fieldnames: list[str]) -> None:
+    def __init__(self, filepath: Path, fieldnames: list[str], append: bool = False) -> None:
         self.filepath = Path(filepath)
         self.filepath.parent.mkdir(parents=True, exist_ok=True)
         self.fieldnames = fieldnames
-        with self.filepath.open("w", newline="", encoding="utf-8") as handle:
+        has_rows = append and self.filepath.is_file() and self.filepath.stat().st_size > 0
+        mode = "a" if has_rows else "w"
+        with self.filepath.open(mode, newline="", encoding="utf-8") as handle:
             writer = csv.DictWriter(handle, fieldnames=self.fieldnames)
-            writer.writeheader()
+            if not has_rows:
+                writer.writeheader()
 
     def log(self, row: dict[str, Any]) -> None:
         with self.filepath.open("a", newline="", encoding="utf-8") as handle:
