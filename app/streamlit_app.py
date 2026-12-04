@@ -56,7 +56,7 @@ def default_checkpoint(config: dict) -> str:
 
 def main() -> None:
     """Render the Streamlit age-estimation demo."""
-    st.set_page_config(page_title="AgeVision", page_icon="🙂", layout="wide")
+    st.set_page_config(page_title="AgeVision", layout="wide")
     st.title("AgeVision — Facial Age Estimation")
     st.caption(
         "UTKFace age estimation with a ResNet50/EfficientNet backbone. "
