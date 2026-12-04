@@ -32,12 +32,18 @@ def get_predictor(config_path: str, checkpoint_path: str | None, device: str) ->
 
 
 @st.cache_data(show_spinner=False)
-def load_examples(limit: int = 12) -> list[dict]:
-    """Load a few test-split examples for the built-in demo."""
+def load_examples() -> list[dict]:
+    """Load the full held-out test split for the built-in demo.
+
+    The rows are shuffled once with a fixed seed so "Show another test
+    example" walks through the whole split in a varied but reproducible
+    order instead of only the first few rows.
+    """
     csv_path = get_project_root() / "data" / "splits" / "test.csv"
     if not csv_path.is_file():
         return []
-    df = pd.read_csv(csv_path).head(limit)
+    df = pd.read_csv(csv_path)
+    df = df.sample(frac=1.0, random_state=42).reset_index(drop=True)
     return df[["path", "age", "gender", "race"]].to_dict("records")
 
 
@@ -99,6 +105,9 @@ def main() -> None:
             st.session_state.example_index = (
                 st.session_state.example_index + 1
             ) % len(examples)
+        st.caption(
+            f"Test example {st.session_state.example_index + 1} of {len(examples)}"
+        )
         example = examples[st.session_state.example_index]
         image_path = resolve_path(example["path"])
         if not image_path.is_file():
