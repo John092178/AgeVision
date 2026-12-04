@@ -180,6 +180,11 @@ python -m agedet.inference.webcam --config configs/resnet50.yaml --camera 0
 streamlit run app/streamlit_app.py
 ```
 
+On Windows, double-click `run_app.bat` in the project root for a one-click
+launch, or run `run_app.bat cpu` for CPU-only mode. The launcher uses the
+project virtual environment, starts the app at http://localhost:8501, and keeps
+the terminal open if startup fails.
+
 The sidebar selects the architecture/config, checkpoint, and device. You can
 upload an image or browse held-out test examples; the app shows the annotated
 face, predicted age, confidence, and per-face details. For a CPU-only demo set
