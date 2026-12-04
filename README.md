@@ -213,8 +213,18 @@ scripts/        download/train/eval shell helpers
 tests/          CPU unit tests
 experiments/    checkpoints, logs, results (git-ignored except results)
 report/         final report and figures
+docs/           generated project overview and file reference PDFs
 notebooks/      EDA, baseline, and results analysis
 ```
+
+## Documentation
+
+Two generated PDFs live in [`docs/`](docs/):
+
+- [`docs/AgeVision_Project_Overview.pdf`](docs/AgeVision_Project_Overview.pdf) — end-to-end project documentation: dataset, preprocessing, models, training, evaluation, verified results, demo, reproducibility, and limitations.
+- [`docs/AgeVision_File_Reference.pdf`](docs/AgeVision_File_Reference.pdf) — a map of every folder and tracked file, plus generated/ignored directories and a "which file should I edit?" guide.
+
+Both are built from the verified repository artefacts and figures.
 
 ## Notes and limitations
 
