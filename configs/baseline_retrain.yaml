@@ -1,0 +1,34 @@
+base_config: "configs/data.yaml"
+seed: 42
+
+model:
+  type: "svr" # svr | random_forest
+  kernel: "rbf"
+  C: 10.0
+  epsilon: 0.1
+  gamma: "scale"
+  n_estimators: 200
+  max_depth: 20
+  pca_components: 256
+
+features:
+  hog:
+    orientations: 9
+    pixels_per_cell: [16, 16]
+    cells_per_block: [2, 2]
+  lbp:
+    enabled: true
+    radius: 1
+    n_points: 8
+    grid_shape: [4, 4]
+
+data:
+  splits_dir: "data/splits"
+  processed_dir: "data/processed/images"
+  image_size: 128
+
+output:
+  results_dir: "experiments/results_retrain"
+  results_file: "experiments/results_retrain/baseline.json"
+  model_path: "experiments/checkpoints/baseline_svr.joblib"
+  predictions_csv: "experiments/results_retrain/baseline_test_predictions.csv"

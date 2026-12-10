@@ -1,0 +1,126 @@
+{
+  "experiment_name": "efficientnet_b0_dex_retrain",
+  "checkpoint": "experiments/checkpoints/efficientnet_b0_dex_best.pt",
+  "best_epoch": 19,
+  "split": "test",
+  "num_samples": 3556,
+  "model": {
+    "backbone": "efficientnet_b0",
+    "pretrained": true,
+    "head_type": "dex",
+    "num_classes": 101,
+    "dropout": 0.2
+  },
+  "metrics": {
+    "mae": 4.685,
+    "rmse": 6.8764,
+    "cs_5": 65.9449,
+    "cs_10": 87.8234
+  },
+  "subgroups": {
+    "age_group": {
+      "0-10": {
+        "count": 482,
+        "mae": 1.7634,
+        "rmse": 4.0688,
+        "cs_5": 92.74,
+        "cs_10": 96.06
+      },
+      "11-20": {
+        "count": 249,
+        "mae": 4.9124,
+        "rmse": 6.1868,
+        "cs_5": 57.83,
+        "cs_10": 91.57
+      },
+      "21-30": {
+        "count": 1167,
+        "mae": 3.0674,
+        "rmse": 4.3982,
+        "cs_5": 82.86,
+        "cs_10": 97.0
+      },
+      "31-40": {
+        "count": 651,
+        "mae": 5.2189,
+        "rmse": 6.5336,
+        "cs_5": 53.92,
+        "cs_10": 89.25
+      },
+      "41-50": {
+        "count": 315,
+        "mae": 7.0849,
+        "rmse": 8.7583,
+        "cs_5": 42.22,
+        "cs_10": 72.7
+      },
+      "51-60": {
+        "count": 332,
+        "mae": 7.0611,
+        "rmse": 9.4614,
+        "cs_5": 47.89,
+        "cs_10": 72.89
+      },
+      "60+": {
+        "count": 360,
+        "mae": 8.426,
+        "rmse": 11.3516,
+        "cs_5": 40.0,
+        "cs_10": 68.89
+      }
+    },
+    "gender": {
+      "Male": {
+        "count": 1872,
+        "mae": 4.9845,
+        "rmse": 7.2879,
+        "cs_5": 62.77,
+        "cs_10": 86.43
+      },
+      "Female": {
+        "count": 1684,
+        "mae": 4.352,
+        "rmse": 6.388,
+        "cs_5": 69.48,
+        "cs_10": 89.37
+      }
+    },
+    "race": {
+      "White": {
+        "count": 1515,
+        "mae": 5.1075,
+        "rmse": 7.3218,
+        "cs_5": 62.84,
+        "cs_10": 85.94
+      },
+      "Black": {
+        "count": 703,
+        "mae": 5.2906,
+        "rmse": 7.5614,
+        "cs_5": 61.17,
+        "cs_10": 85.06
+      },
+      "Asian": {
+        "count": 479,
+        "mae": 3.4746,
+        "rmse": 5.7232,
+        "cs_5": 76.62,
+        "cs_10": 92.9
+      },
+      "Indian": {
+        "count": 623,
+        "mae": 4.2711,
+        "rmse": 6.1726,
+        "cs_5": 68.06,
+        "cs_10": 90.69
+      },
+      "Others": {
+        "count": 236,
+        "mae": 3.7177,
+        "rmse": 5.5649,
+        "cs_5": 72.88,
+        "cs_10": 90.25
+      }
+    }
+  }
+}
